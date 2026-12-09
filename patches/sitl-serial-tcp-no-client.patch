@@ -1,0 +1,20 @@
+diff --git a/src/main/drivers/serial_tcp.c b/src/main/drivers/serial_tcp.c
+index a922cc7..5752707 100644
+--- a/src/main/drivers/serial_tcp.c
++++ b/src/main/drivers/serial_tcp.c
+@@ -235,7 +235,14 @@ static void tcpWrite(serialPort_t *instance, uint8_t ch)
+ void tcpDataOut(tcpPort_t *instance)
+ {
+     tcpPort_t *s = (tcpPort_t *)instance;
+-    if (s->conn == NULL) return;
++    if (s->conn == NULL) {
++        // No client: drop the bytes, as a real UART does with nothing attached. Keeping them
++        // fills the TX buffer, and the CLI then waits forever for it to drain (firmware hangs).
++        pthread_mutex_lock(&s->txLock);
++        s->port.txBufferTail = s->port.txBufferHead;
++        pthread_mutex_unlock(&s->txLock);
++        return;
++    }
+     pthread_mutex_lock(&s->txLock);
+ 
+     if (s->port.txBufferHead < s->port.txBufferTail) {
